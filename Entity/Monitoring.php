@@ -359,38 +359,38 @@ class Monitoring extends FormEntity implements UuidInterface
     {
         $property = $this->properties;
 
-        if (!array_key_exists('checknames', $property)) {
-            $property['checknames'] = 0;
-        }
+        $cleaned = match ($this->networkType) {
+            'twitter_handle' => [
+                'handle'     => $property['handle'] ?? '',
+                'checknames' => $property['checknames'] ?? 0,
+            ],
+            'twitter_hashtag' => [
+                'hashtag'    => $property['hashtag'] ?? '',
+                'checknames' => $property['checknames'] ?? 0,
+            ],
+            'twitter_custom' => [
+                'custom' => $property['custom'] ?? '',
+            ],
+            'mastodon' => [
+                'tag' => $property['tag'] ?? '',
+            ],
+            'bluesky', 'youtube', 'twitch' => [
+                'query' => $property['query'] ?? '',
+            ],
+            'reddit' => [
+                'subreddit' => $property['subreddit'] ?? '',
+            ],
+            'yelp' => [
+                'term'     => $property['term'] ?? '',
+                'location' => $property['location'] ?? '',
+            ],
+            'tiktok' => [
+                'limit' => (int) ($property['limit'] ?? 20),
+            ],
+            default => $property,
+        };
 
-        // clean up property array for the twitter handle
-        if ('twitter_handle' == $this->networkType) {
-            $this->setProperties(
-                [
-                    'handle'     => $property['handle'],
-                    'checknames' => $property['checknames'],
-                ]
-            );
-        }
-
-        // clean up property array for the hashtag
-        if ('twitter_hashtag' == $this->networkType) {
-            $this->setProperties(
-                [
-                    'hashtag'    => $property['hashtag'],
-                    'checknames' => $property['checknames'],
-                ]
-            );
-        }
-
-        // clean up clean up property array for the custom action
-        if ('twitter_custom' == $this->networkType) {
-            $this->setProperties(
-                [
-                    'custom' => $property['custom'],
-                ]
-            );
-        }
+        $this->setProperties($cleaned);
 
         // if the property is not new and the old property doesn't match the new one
         if (!$this->isNew() && $property != $this->properties) {
