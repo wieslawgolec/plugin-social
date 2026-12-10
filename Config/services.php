@@ -13,8 +13,6 @@ return function (ContainerConfigurator $configurator): void {
         ->public();
 
     $excludes = [
-        'Helper/CampaignEventHelper.php',
-        'Helper/TwitterCommandHelper.php',
     ];
 
     $services->load('MauticPlugin\\MauticSocialBundle\\', '../')
@@ -22,8 +20,10 @@ return function (ContainerConfigurator $configurator): void {
 
     $services->load('MauticPlugin\\MauticSocialBundle\\Entity\\', '../Entity/*Repository.php');
 
-    $services->set('mautic.social.helper.campaign', MauticPlugin\MauticSocialBundle\Helper\CampaignEventHelper::class);
-    $services->set('mautic.social.helper.twitter_command', MauticPlugin\MauticSocialBundle\Helper\TwitterCommandHelper::class);
+    // Legacy string IDs kept as aliases so anything still referencing them continues to work.
+    // The classes themselves are now registered by the load() above and can be autowired by type.
+    $services->alias('mautic.social.helper.campaign', MauticPlugin\MauticSocialBundle\Helper\CampaignEventHelper::class);
+    $services->alias('mautic.social.helper.twitter_command', MauticPlugin\MauticSocialBundle\Helper\TwitterCommandHelper::class);
 
     $services->set('mautic.integration.facebook', MauticPlugin\MauticSocialBundle\Integration\FacebookIntegration::class);
     $services->set('mautic.integration.instagram', MauticPlugin\MauticSocialBundle\Integration\InstagramIntegration::class);
