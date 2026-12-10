@@ -2,6 +2,7 @@
 
 namespace MauticPlugin\MauticSocialBundle\Command;
 
+use MauticPlugin\MauticSocialBundle\Entity\Monitoring;
 use MauticPlugin\MauticSocialBundle\Entity\MonitoringRepository;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -97,33 +98,40 @@ final class MauticSocialMonitoringCommand extends Command
     /**
      * @throws \Exception
      */
-    private function processMonitorListItem($listItem, float $maxPerIterations, InputInterface $input, OutputInterface $output): int
+    private function processMonitorListItem(Monitoring $listItem, float $maxPerIterations, InputInterface $input, OutputInterface $output): int
     {
-        // @todo set this up to use the command type per-monitor record.
         $networkType = $listItem->getNetworkType();
 
-        $commandName = '';
-
-        // hashtag command
-        if ('twitter_hashtag' == $networkType) {
-            $commandName = 'social:monitor:twitter:hashtags';
+        // Legacy Twitter commands that already understand the monitor entity
+        if ('twitter_hashtag' === $networkType) {
+            return $this->runTwitterCommand('social:monitor:twitter:hashtags', $listItem, $maxPerIterations, $input, $output);
+        }
+        if ('twitter_handle' === $networkType) {
+            return $this->runTwitterCommand('social:monitor:twitter:mentions', $listItem, $maxPerIterations, $input, $output);
         }
 
-        // mention command
-        if ('twitter_handle' == $networkType) {
-            $commandName = 'social:monitor:twitter:mentions';
-        }
-
-        if ('' === $commandName) {
-            $output->writeln('Matching command not found.');
+        // Multi-network monitors (same networks as mautic:social:monitor)
+        $query = $this->buildQueryFromProperties($networkType, $listItem->getProperties());
+        if ('' === $query) {
+            $output->writeln('No query could be built for network type '.$networkType);
 
             return 1;
         }
 
-        // monitor hash command
-        $command = $this->getApplication()->find($commandName);
+        $command = $this->getApplication()->find('mautic:social:monitor');
+        $cliArgs = [
+            'command'   => 'mautic:social:monitor',
+            '--network' => $networkType,
+            '--query'   => $query,
+            '--limit'   => (int) $input->getOption('query-count'),
+        ];
 
-        // create command options
+        return $command->run(new ArrayInput($cliArgs), $output);
+    }
+
+    private function runTwitterCommand(string $commandName, Monitoring $listItem, float $maxPerIterations, InputInterface $input, OutputInterface $output): int
+    {
+        $command = $this->getApplication()->find($commandName);
         $cliArgs = [
             'command'       => $commandName,
             '--mid'         => $listItem->getId(),
@@ -131,9 +139,21 @@ final class MauticSocialMonitoringCommand extends Command
             '--query-count' => $input->getOption('query-count'),
         ];
 
-        // execute the command
-        $returnCode = $command->run(new ArrayInput($cliArgs), $output);
+        return $command->run(new ArrayInput($cliArgs), $output);
+    }
 
-        return $returnCode;
+    /**
+     * @param array<string, mixed> $properties
+     */
+    private function buildQueryFromProperties(string $networkType, array $properties): string
+    {
+        return match ($networkType) {
+            'mastodon' => (string) ($properties['tag'] ?? ''),
+            'bluesky', 'youtube', 'twitch' => (string) ($properties['query'] ?? ''),
+            'reddit' => (string) ($properties['subreddit'] ?? ''),
+            'yelp' => trim(($properties['term'] ?? '').'|'.($properties['location'] ?? ''), '|'),
+            'tiktok' => 'own',
+            default => '',
+        };
     }
 }
